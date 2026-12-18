@@ -90,10 +90,11 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalTerminalScheme
 
 private val builtInSuggestions = listOf(
+    "ubuntu-install",
+    "ubuntu-status",
     "apt update && apt upgrade -y",
     "apt search ",
     "apt install ",
-    "ubuntu",
     "htop",
     "ls -la",
     "uname -a",
@@ -189,25 +190,21 @@ fun TerminalScreen(
                 )
             }
             Surface(
-                color = if (settings.sendTerminalToUbuntu) scheme.accent.copy(alpha = 0.2f) else scheme.surfaceElevated,
-                border = BorderStroke(
-                    1.dp,
-                    if (settings.sendTerminalToUbuntu) scheme.accent.copy(alpha = 0.7f) else scheme.border
-                ),
+                color = scheme.accent.copy(alpha = 0.16f),
+                border = BorderStroke(1.dp, scheme.accent.copy(alpha = 0.7f)),
                 shape = RoundedCornerShape(6.dp),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
-                    .clickable { onToggleUbuntuMode(!settings.sendTerminalToUbuntu) }
                     .padding(horizontal = 4.dp, vertical = 10.dp)
-                    .testTag("toggle_ubuntu_mode_pill")
+                    .testTag("ubuntu_cli_mode_pill")
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
                     Text(
-                        text = if (settings.sendTerminalToUbuntu) "Ubuntu" else "Lokal",
+                        text = "Ubuntu CLI",
                         fontFamily = JetBrainsMonoFamily,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (settings.sendTerminalToUbuntu) scheme.accent else scheme.textSecondary
+                        color = scheme.accent
                     )
                 }
             }

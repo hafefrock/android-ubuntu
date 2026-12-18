@@ -154,7 +154,8 @@ class TerminalPreferences(private val context: Context) {
             lastReleaseCheckMs = prefs[Keys.LAST_RELEASE_CHECK] ?: 0L,
             lastKnownTermuxTag = prefs[Keys.LAST_KNOWN_TAG] ?: "",
             activeDistro = prefs[Keys.ACTIVE_DISTRO] ?: "ubuntu",
-            sendTerminalToUbuntu = prefs[Keys.SEND_TO_UBUNTU] ?: true,
+            // This build is intentionally Ubuntu CLI-only; legacy local/Termux mode is disabled.
+            sendTerminalToUbuntu = true,
             uiMode = prefs[Keys.UI_MODE] ?: "desktop",
             ubuntuInstalled = prefs[Keys.UBUNTU_INSTALLED] ?: false,
             permissionOnboardingDone = prefs[Keys.PERMISSION_ONBOARDING_DONE] ?: false,
@@ -210,7 +211,7 @@ class TerminalPreferences(private val context: Context) {
     }
 
     suspend fun setSendTerminalToUbuntu(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.SEND_TO_UBUNTU] = enabled }
+        context.dataStore.edit { it[Keys.SEND_TO_UBUNTU] = true }
     }
 
     suspend fun setUiMode(mode: String) {

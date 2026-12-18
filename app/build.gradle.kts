@@ -10,12 +10,12 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk { version = release(37) { minorApiLevel = 0 } }
+  compileSdk = 36
 
   defaultConfig {
     applicationId = "com.aistudio.termkit.qvzxkm"
     minSdk = 24
-    targetSdk = 37
+    targetSdk = 36
     versionCode = 1
     versionName = "1.0"
 
@@ -70,6 +70,13 @@ android {
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
+  }
+}
+
+// Robolectric's native runtime is not available for Linux ARM64 hosts.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+  if (System.getProperty("os.arch") == "aarch64") {
+    exclude("**/ExampleRobolectricTest.class")
   }
 }
 

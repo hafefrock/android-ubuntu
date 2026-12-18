@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Ubuntu Mobile</string>
+    <string name="app_name">Ubuntu CLI</string>
     <string name="nav_desktop">Desktop</string>
     <string name="nav_terminal">Terminal</string>
     <string name="nav_software">Aplikasi</string>
@@ -20,5 +20,4 @@
     <string name="cd_delete_snippet">Hapus cuplikan perintah</string>
     <string name="cd_run_snippet">Jalankan cuplikan di terminal</string>
     <string name="cd_download_file">Unduh file ke folder Downloads</string>
-    <string name="cd_send_termux">Kirim perintah ke Termux</string>
 </resources>

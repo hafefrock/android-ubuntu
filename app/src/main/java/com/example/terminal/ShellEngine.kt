@@ -8,6 +8,7 @@ import android.os.StatFs
 import com.example.data.local.TerminalSettings
 import com.example.data.repository.TermuxRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.File
@@ -35,6 +36,7 @@ class ShellEngine(
     val prefixDir: File = File(context.filesDir, "usr").apply { mkdirs() }
 
     private val activeProcesses = ConcurrentHashMap<String, Process>()
+    private val prootRuntime = ProotRuntime(context)
 
     init {
         ensureWorkspaceBootstrapped()
@@ -50,14 +52,13 @@ class ShellEngine(
         if (!readme.exists()) {
             readme.writeText(
                 """
-                # Ubuntu Workspace
+                # Ubuntu CLI Workspace
 
-                Selamat datang di ruang kerja lokal Ubuntu Desktop.
+                Selamat datang di terminal Ubuntu CLI.
                 Perintah populer:
-                  ubuntu              Masuk sesi Ubuntu di Termux
-                  ubuntu-update       Jalankan apt update & upgrade di Ubuntu
-                  apt install <nama>  Pasang paket Ubuntu via jembatan Termux
-                  ls / cd / cat       Navigasi file ruang kerja lokal
+                  ubuntu-install      Pasang rootfs Ubuntu 24.04 ARM64
+                  apt update          Perbarui indeks paket Ubuntu
+                  apt install <nama>  Pasang paket di rootfs Ubuntu
                   help                Daftar lengkap perintah bawaan
                 """.trimIndent() + "\n"
             )
@@ -97,17 +98,18 @@ class ShellEngine(
     }
 
     fun welcomeBanner(settings: TerminalSettings): List<Pair<String, TerminalLineKind>> = listOf(
-        "\u001B[1;33mUbuntu Desktop Shell\u001B[0m \u001B[90m• via Termux Bridge\u001B[0m" to TerminalLineKind.BANNER,
+        "\u001B[1;33mUbuntu CLI\u001B[0m \u001B[90m• proot rootless, kernel Android\u001B[0m" to TerminalLineKind.BANNER,
         "\u001B[90m──────────────────────────────────────────────\u001B[0m" to TerminalLineKind.BANNER,
         "Distro aktif : \u001B[36m${settings.activeDistro}\u001B[0m" to TerminalLineKind.BANNER,
-        "Mode saat ini: \u001B[1;32m${if (settings.sendTerminalToUbuntu) "Kirim ke Ubuntu (Termux)" else "Shell Lokal"}\u001B[0m" to TerminalLineKind.BANNER,
-        "Ketik perintah seperti \u001B[1;33mapt update\u001B[0m, \u001B[36mhtop\u001B[0m, atau \u001B[1;37mhelp\u001B[0m." to TerminalLineKind.BANNER
+        "Mode saat ini: \u001B[1;32m${if (settings.sendTerminalToUbuntu) "Ubuntu CLI (proot)" else "Shell Android lokal"}\u001B[0m" to TerminalLineKind.BANNER,
+        "Ketik \u001B[1;33mubuntu-install\u001B[0m sekali, lalu gunakan perintah Linux biasa." to TerminalLineKind.BANNER
     )
 
     fun stopSession(sessionId: String) {
         activeProcesses.remove(sessionId)?.let { proc ->
             runCatching { proc.destroyForcibly() }
         }
+        prootRuntime.stopSession(sessionId)
     }
 
     suspend fun execute(
@@ -123,6 +125,40 @@ class ShellEngine(
         val tokens = tokenize(expanded)
         val cmd = tokens.firstOrNull().orEmpty()
         val args = tokens.drop(1)
+
+        if (settings.sendTerminalToUbuntu) {
+            when (cmd) {
+                "clear", "cls" -> return@withContext ShellExecutionResult(exitCode = 0, clearRequested = true)
+                "exit" -> return@withContext ShellExecutionResult(exitCode = 0, exitSessionRequested = true)
+                "help" -> {
+                    emitHelp(emit)
+                    return@withContext ShellExecutionResult(exitCode = 0)
+                }
+                "history" -> {
+                    val list = repository.getRecentHistory().reversed()
+                    if (list.isEmpty()) emit("Belum ada riwayat perintah.", TerminalLineKind.SYSTEM)
+                    else list.forEachIndexed { idx, entry ->
+                        val status = if (entry.exitCode == 0) "✓" else "✗"
+                        emit("${(idx + 1).toString().padStart(3)}  $status ${entry.command}", TerminalLineKind.STDOUT)
+                    }
+                    return@withContext ShellExecutionResult(exitCode = 0)
+                }
+                "ubuntu-install" -> return@withContext installUbuntu(settings.activeDistro, emit)
+                "ubuntu-status" -> {
+                    emit("proot: ${if (prootRuntime.isProotAvailable()) "siap" else "tidak tersedia"}", TerminalLineKind.STDOUT)
+                    emit("Ubuntu: ${if (prootRuntime.isDistroInstalled(settings.activeDistro)) "terpasang" else "belum terpasang"}", TerminalLineKind.STDOUT)
+                    return@withContext ShellExecutionResult(exitCode = 0)
+                }
+                "export" -> return@withContext handleExport(session, args, emit)
+                "unset" -> return@withContext handleUnset(session, args)
+                "alias" -> return@withContext handleAlias(session, args, emit)
+                "termux-info" -> {
+                    emitTermuxInfo(settings, emit)
+                    return@withContext ShellExecutionResult(exitCode = 0)
+                }
+            }
+            return@withContext runProotCommand(session, settings, expanded, emit)
+        }
 
         when (cmd) {
             "clear", "cls" -> ShellExecutionResult(exitCode = 0, clearRequested = true)
@@ -181,6 +217,101 @@ class ShellEngine(
             "curl" -> handleCurlCommand(args, emit)
             else -> runSystemShell(session, expanded, emit)
         }
+    }
+
+    private suspend fun installUbuntu(
+        distro: String,
+        emit: (String, TerminalLineKind) -> Unit
+    ): ShellExecutionResult {
+        if (prootRuntime.isDistroInstalled(distro)) {
+            emit("Ubuntu '$distro' sudah terpasang. Data rootfs tidak diubah.", TerminalLineKind.SYSTEM)
+            return ShellExecutionResult(exitCode = 0)
+        }
+        if (!prootRuntime.isProotAvailable()) {
+            emit("proot runtime tidak tersedia untuk ABI perangkat ini.", TerminalLineKind.STDERR)
+            return ShellExecutionResult(exitCode = 127)
+        }
+        val rootfsUrl = runCatching { ubuntuRootfsUrl() }.getOrElse {
+            emit(it.localizedMessage ?: "ABI perangkat tidak didukung.", TerminalLineKind.STDERR)
+            return ShellExecutionResult(exitCode = 126)
+        }
+        var result = ShellExecutionResult(exitCode = 1)
+        prootRuntime.installDistro(distro, rootfsUrl).collect { event ->
+            when (event) {
+                is ProotEvent.Progress -> emit(event.message, TerminalLineKind.SYSTEM)
+                is ProotEvent.Stdout -> emit(event.line, TerminalLineKind.STDOUT)
+                is ProotEvent.Stderr -> emit(event.line, TerminalLineKind.STDERR)
+                is ProotEvent.Exit -> result = ShellExecutionResult(event.code)
+                is ProotEvent.Failed -> {
+                    emit("Gagal memasang Ubuntu: ${event.message}", TerminalLineKind.STDERR)
+                    result = ShellExecutionResult(1)
+                }
+            }
+        }
+        if (result.exitCode == 0) emit("Ubuntu Base 24.04 siap. Jalankan: apt update", TerminalLineKind.SUCCESS)
+        return result
+    }
+
+    private fun ubuntuRootfsUrl(): String {
+        val arch = when {
+            Build.SUPPORTED_ABIS.any { it == "arm64-v8a" } -> "arm64"
+            Build.SUPPORTED_ABIS.any { it == "armeabi-v7a" } -> "armhf"
+            else -> throw IllegalStateException(
+                "ABI tidak didukung untuk Ubuntu Base: ${Build.SUPPORTED_ABIS.joinToString()}"
+            )
+        }
+        return "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.4-base-$arch.tar.gz"
+    }
+
+    private suspend fun runProotCommand(
+        session: TerminalSession,
+        settings: TerminalSettings,
+        command: String,
+        emit: (String, TerminalLineKind) -> Unit
+    ): ShellExecutionResult {
+        val distro = settings.activeDistro.ifBlank { "ubuntu" }
+        if (!prootRuntime.isDistroInstalled(distro)) {
+            emit("Ubuntu belum terpasang. Jalankan 'ubuntu-install' terlebih dahulu.", TerminalLineKind.WARNING)
+            return ShellExecutionResult(exitCode = 127)
+        }
+        if (!prootRuntime.isProotAvailable()) {
+            emit("Biner proot tidak tersedia untuk ABI ${Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"}.", TerminalLineKind.STDERR)
+            return ShellExecutionResult(exitCode = 127)
+        }
+
+        val marker = "__UBUNTU_MOBILE_RESULT__"
+        val safeCommand = command.replace("'", "'\"'\"'")
+        val shellCommand = "eval '$safeCommand'; __um_rc=\$?; printf '\\n$marker:%s:%s\\n' \"\$__um_rc\" \"\$PWD\"; exit \$__um_rc"
+        val requestedWorkDir = session.workingDir.takeIf {
+            it.startsWith("/") && !it.startsWith(context.filesDir.absolutePath)
+        } ?: "/root"
+        val env = session.envVars
+            .filterKeys { it !in setOf("HOME", "PREFIX", "SHELL", "PATH", "TMPDIR", "USER") }
+            .toMutableMap()
+        env["USER"] = "root"
+        env.putIfAbsent("LANG", "C.UTF-8")
+
+        var exitCode = 1
+        var newWorkingDir: String? = null
+        prootRuntime.exec(distro, shellCommand, requestedWorkDir, env, session.id).collect { event ->
+            when (event) {
+                is ProotEvent.Stdout -> {
+                    if (event.line.startsWith("$marker:")) {
+                        val parts = event.line.removePrefix("$marker:").split(":", limit = 2)
+                        exitCode = parts.firstOrNull()?.toIntOrNull() ?: exitCode
+                        newWorkingDir = parts.getOrNull(1)?.takeIf { it.startsWith("/") }
+                    } else emit(event.line, TerminalLineKind.STDOUT)
+                }
+                is ProotEvent.Stderr -> emit(event.line, TerminalLineKind.STDERR)
+                is ProotEvent.Progress -> emit(event.message, TerminalLineKind.SYSTEM)
+                is ProotEvent.Exit -> if (newWorkingDir == null) exitCode = event.code
+                is ProotEvent.Failed -> {
+                    emit(event.message, TerminalLineKind.STDERR)
+                    exitCode = 127
+                }
+            }
+        }
+        return ShellExecutionResult(exitCode = exitCode, newWorkingDir = newWorkingDir)
     }
 
     private fun expandAlias(input: String, aliases: Map<String, String>): String {
@@ -617,21 +748,20 @@ class ShellEngine(
     }
 
     private fun emitHelp(emit: (String, TerminalLineKind) -> Unit) {
-        emit("\u001B[1;33mDaftar Perintah Ubuntu Shell\u001B[0m", TerminalLineKind.BANNER)
+        emit("\u001B[1;33mBantuan Ubuntu CLI (rootless)\u001B[0m", TerminalLineKind.BANNER)
         val lines = listOf(
-            "ubuntu / distro <nama>  " to "Masuk Ubuntu/Linux di Termux",
-            "ubuntu-install          " to "Pasang proot-distro + Ubuntu di Termux",
-            "ubuntu-update           " to "Jalankan apt update & upgrade di Ubuntu",
-            "termux-bridge           " to "Cek status koneksi Termux asli",
-            "termux-run <perintah>   " to "Kirim perintah langsung ke Termux",
-            "cd / pwd / ls / cat     " to "Navigasi & baca file ruang kerja lokal",
+            "ubuntu-install          " to "Unduh dan pasang rootfs Ubuntu Base ke penyimpanan aplikasi",
+            "ubuntu-status           " to "Periksa ketersediaan proot dan rootfs Ubuntu",
+            "apt update              " to "Perbarui indeks paket Ubuntu",
+            "apt install <paket>     " to "Pasang paket Ubuntu di rootfs pribadi aplikasi",
+            "cd / pwd / ls / cat     " to "Perintah Linux berjalan di Ubuntu rootfs",
             "export / unset / env    " to "Kelola variabel lingkungan sesi",
-            "alias / history / clear " to "Alias, riwayat, & bersihkan layar"
+            "alias / history / clear " to "Alias, riwayat, dan bersihkan layar"
         )
         lines.forEach { (cmd, desc) ->
             emit("  \u001B[36m$cmd\u001B[0m$desc", TerminalLineKind.STDOUT)
         }
-        emit("\u001B[90mDalam mode Ubuntu, perintah lain langsung dikirim ke ${"$"}distro melalui Termux.\u001B[0m", TerminalLineKind.SYSTEM)
+        emit("Ubuntu memakai kernel Android yang sama melalui PRoot. Tidak ada X11, desktop Linux, atau akses root perangkat.", TerminalLineKind.SYSTEM)
     }
 
     private fun runSystemShell(

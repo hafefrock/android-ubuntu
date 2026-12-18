@@ -1,6 +1,7 @@
 package com.example.terminal
 
 import android.content.Context
+import android.net.ConnectivityManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -49,11 +50,18 @@ class ProotRuntime(private val context: Context) {
 
     private val activeProcesses = java.util.concurrent.ConcurrentHashMap<String, Process>()
 
+    private fun validateDistroName(distro: String) {
+        require(distro.matches(Regex("[A-Za-z0-9._-]{1,40}"))) {
+            "Nama distro tidak valid."
+        }
+    }
+
     fun isProotAvailable(): Boolean = prootBinary.exists() && prootBinary.canExecute()
 
     fun distroDir(distro: String): File = File(rootfsBaseDir, distro)
 
     fun isDistroInstalled(distro: String): Boolean {
+        validateDistroName(distro)
         val dir = distroDir(distro)
         return File(dir, "bin").exists() || File(dir, "usr/bin").exists()
     }
@@ -64,6 +72,7 @@ class ProotRuntime(private val context: Context) {
      * and [ProotEvent.Exit] with code 0 on success or [ProotEvent.Failed] on error.
      */
     fun installDistro(distro: String, rootfsUrl: String): Flow<ProotEvent> = callbackFlow {
+        validateDistroName(distro)
         val targetDir = distroDir(distro)
         try {
             trySend(ProotEvent.Progress("Menyiapkan folder untuk $distro..."))
@@ -160,6 +169,23 @@ class ProotRuntime(private val context: Context) {
         }
     }
 
+    private fun refreshResolver(rootDir: File) {
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val network = connectivity.activeNetwork ?: return
+        val servers = connectivity.getLinkProperties(network)?.dnsServers
+            .orEmpty()
+            .mapNotNull { address -> address.hostAddress?.takeIf { '%' !in it } }
+            .distinct()
+        if (servers.isEmpty()) return
+
+        val resolver = File(rootDir, "etc/resolv.conf")
+        runCatching {
+            resolver.parentFile?.mkdirs()
+            resolver.delete() // Ubuntu may link to a systemd stub, which is absent in PRoot.
+            resolver.writeText(servers.joinToString(separator = "\n", postfix = "\n") { "nameserver $it" })
+        }
+    }
+
     /**
      * Runs a shell command inside the installed rootfs via proot, without Termux.
      * Equivalent to what `proot-distro login <distro> -- sh -c '<command>'` does via
@@ -169,8 +195,16 @@ class ProotRuntime(private val context: Context) {
         distro: String,
         command: String,
         workDir: String = "/root",
-        env: Map<String, String> = emptyMap()
+        env: Map<String, String> = emptyMap(),
+        processKey: String? = null
     ): Flow<ProotEvent> = callbackFlow {
+        try {
+            validateDistroName(distro)
+        } catch (e: IllegalArgumentException) {
+            trySend(ProotEvent.Failed(e.message ?: "Nama distro tidak valid."))
+            close()
+            return@callbackFlow
+        }
         if (!isProotAvailable()) {
             trySend(ProotEvent.Failed("Biner proot belum tersedia di nativeLibraryDir. Lihat docs/BUILDING_PROOT.md"))
             close()
@@ -182,6 +216,7 @@ class ProotRuntime(private val context: Context) {
             close()
             return@callbackFlow
         }
+        refreshResolver(rootDir)
 
         val args = mutableListOf(
             prootBinary.absolutePath,
@@ -211,7 +246,7 @@ class ProotRuntime(private val context: Context) {
         pb.environment()["PROOT_LOADER"] = ""
         pb.environment()["PROOT_LOADER_32"] = ""
 
-        val sessionKey = "$distro:${System.nanoTime()}"
+        val sessionKey = processKey ?: "$distro:${System.nanoTime()}"
         try {
             val process = pb.start()
             activeProcesses[sessionKey] = process
@@ -240,6 +275,12 @@ class ProotRuntime(private val context: Context) {
         }
         close()
     }.flowOn(Dispatchers.IO)
+
+    fun stopSession(processKey: String) {
+        activeProcesses.remove(processKey)?.let { process ->
+            runCatching { process.destroyForcibly() }
+        }
+    }
 
     /** Kills every proot child process this runtime currently has in flight. */
     fun killAll() {

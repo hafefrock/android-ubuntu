@@ -1,23 +1,8 @@
 name: Build proot binaries for Android (no Termux app needed)
 
-# Ini berjalan di server GitHub (internet penuh), bukan di HP atau di
-# lingkungan kerja asisten AI yang jaringannya dibatasi. Tugasnya: ambil
-# biner proot + libtalloc resmi dari repo paket Termux untuk tiap
-# arsitektur Android, lalu taruh sebagai app/src/main/jniLibs/<abi>/*.so
-# dan commit balik ke branch ini.
-#
-# CATATAN PEMASANGAN: file ini HARUS dipindah manual ke
-# .github/workflows/build-proot.yml agar dikenali GitHub Actions.
-# Token/integrasi yang menulis repo ini tidak diizinkan menyentuh folder
-# .github/workflows secara langsung (pembatasan keamanan GitHub), jadi
-# langkah pemindahan ini perlu dilakukan oleh pemilik repo:
-#   1. Buka repo di web GitHub atau clone lokal.
-#   2. mkdir -p .github/workflows
-#   3. git mv ci/build-proot.yml .github/workflows/build-proot.yml
-#   4. commit & push.
-# Setelah itu baru muncul di tab Actions dan bisa dijalankan manual.
-#
-# Jalankan manual dari tab Actions → "Build proot binaries..." → Run workflow.
+# Refreshes the Android/Bionic PRoot and libtalloc binaries packaged by the app.
+# Review the resulting native-library changes before distributing a build.
+# Run manually from Actions → "Build proot binaries..." → Run workflow.
 
 on:
   workflow_dispatch: {}

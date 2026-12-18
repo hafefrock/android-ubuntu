@@ -321,29 +321,6 @@ class TermKitViewModel(application: Application) : AndroidViewModel(application)
         appendLine(session.id, "$promptPrefix $raw", TerminalLineKind.PROMPT)
         if (raw.isEmpty()) return
 
-        val isLocalOnly = raw == "clear" || raw == "cls" || raw == "help" || raw == "history" ||
-            raw == "exit" || raw.startsWith("termux-") || raw.startsWith("pkg ")
-        if (settings.value.sendTerminalToUbuntu && !isLocalOnly) {
-            val distro = settings.value.activeDistro.ifBlank { "ubuntu" }
-            val safe = raw.replace("'", "'\"'\"'")
-            val bridgeCmd = "proot-distro login $distro -- sh -c '$safe'"
-            when (val res = com.example.terminal.TermuxBridge.sendCommand(getApplication(), bridgeCmd)) {
-                is com.example.terminal.BridgeResult.Success -> {
-                    appendLine(session.id, "\u001B[32m[✓]\u001B[0m Dikirim ke $distro (via Termux).", TerminalLineKind.SUCCESS)
-                }
-                is com.example.terminal.BridgeResult.NeedsSetup -> {
-                    appendLine(session.id, "\u001B[33m[!]\u001B[0m ${res.message}", TerminalLineKind.WARNING)
-                }
-                is com.example.terminal.BridgeResult.Error -> {
-                    appendLine(session.id, "E: ${res.message}", TerminalLineKind.STDERR)
-                }
-            }
-            viewModelScope.launch {
-                repository.logCommand(raw, "$distro:~", 0, 0L)
-            }
-            return
-        }
-
         if (session.isRunning) {
             appendLine(session.id, "Tunggu perintah sebelumnya selesai atau tekan CTRL+C.", TerminalLineKind.WARNING)
             return
