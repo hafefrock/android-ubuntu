@@ -13,6 +13,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -26,8 +27,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -173,14 +176,96 @@ fun TerminalScreen(
         modifier = modifier
             .fillMaxSize()
             .background(scheme.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .imePadding()
     ) {
-        // Single compact desktop tab & toolbar row (avoids duplicate window header)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(scheme.surface)
-                .padding(end = 2.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                color = scheme.accent.copy(alpha = 0.16f),
+                shape = RoundedCornerShape(13.dp),
+                modifier = Modifier.size(42.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Icon(
+                        imageVector = Icons.Rounded.Terminal,
+                        contentDescription = null,
+                        tint = scheme.accent,
+                        modifier = Modifier.size(23.dp)
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Ubuntu CLI",
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.textPrimary
+                )
+                Text(
+                    text = "UBUNTU 24.04  •  KERNEL ANDROID",
+                    fontSize = 9.sp,
+                    letterSpacing = 0.35.sp,
+                    color = scheme.textSecondary,
+                    maxLines = 1
+                )
+            }
+            Surface(
+                color = scheme.success.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, scheme.success.copy(alpha = 0.35f)),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.testTag("ubuntu_cli_mode_pill")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(scheme.success)
+                    )
+                    Text(
+                        text = "ROOTLESS",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.success
+                    )
+                }
+            }
+            IconButton(
+                onClick = { showStorageAccessDialog = true },
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(scheme.surfaceElevated)
+                    .testTag("storage_access_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Folder,
+                    contentDescription = stringResource(R.string.cd_manage_shared_storage),
+                    tint = scheme.accentSecondary,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(scheme.surface)
+                .padding(start = 6.dp, end = 4.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(modifier = Modifier.weight(1f)) {
@@ -194,36 +279,6 @@ fun TerminalScreen(
                         renameTarget = session
                         renameText = session.title
                     }
-                )
-            }
-            Surface(
-                color = scheme.accent.copy(alpha = 0.16f),
-                border = BorderStroke(1.dp, scheme.accent.copy(alpha = 0.7f)),
-                shape = RoundedCornerShape(6.dp),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .padding(horizontal = 4.dp, vertical = 10.dp)
-                    .testTag("ubuntu_cli_mode_pill")
-            ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
-                    Text(
-                        text = "Ubuntu CLI",
-                        fontFamily = JetBrainsMonoFamily,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.accent
-                    )
-                }
-            }
-            IconButton(
-                onClick = { showStorageAccessDialog = true },
-                modifier = Modifier.testTag("storage_access_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Folder,
-                    contentDescription = stringResource(R.string.cd_manage_shared_storage),
-                    tint = scheme.textSecondary,
-                    modifier = Modifier.size(18.dp)
                 )
             }
             IconButton(
@@ -288,7 +343,7 @@ fun TerminalScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(if (scheme.id == "ubuntu") Color(0xFF0C0C0C) else scheme.background)
+                .background(scheme.background)
         ) {
             LazyColumn(
                 state = listState,
@@ -442,6 +497,7 @@ fun TerminalScreen(
                     .weight(1f)
                     .heightIn(min = 44.dp)
                     .background(scheme.background, RoundedCornerShape(10.dp))
+                    .border(1.dp, scheme.border, RoundedCornerShape(10.dp))
                     .padding(horizontal = 10.dp, vertical = 10.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
@@ -484,23 +540,31 @@ fun TerminalScreen(
             if (activeSession?.isRunning == true) {
                 IconButton(
                     onClick = onStopProcess,
-                    modifier = Modifier.testTag("stop_process_button")
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(scheme.error)
+                        .testTag("stop_process_button")
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Stop,
                         contentDescription = stringResource(R.string.cd_stop_process),
-                        tint = scheme.error
+                        tint = scheme.background
                     )
                 }
             } else {
                 IconButton(
                     onClick = { onSubmitCommand(null) },
-                    modifier = Modifier.testTag("run_command_button")
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(scheme.accent)
+                        .testTag("run_command_button")
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.Send,
                         contentDescription = stringResource(R.string.cd_run_command),
-                        tint = scheme.accent
+                        tint = scheme.background
                     )
                 }
             }

@@ -26,27 +26,27 @@ data class TerminalColorScheme(
 object TerminalSchemes {
     val UbuntuYaru = TerminalColorScheme(
         id = "ubuntu",
-        name = "Windows Mica",
-        subtitle = "Hitam mica khas Windows 11 dengan aksen biru Fluent & Ubuntu",
-        background = Color(0xFF0C0C0C),
-        surface = Color(0xFF1C1C1C),
-        surfaceElevated = Color(0xFF262626),
-        border = Color(0xFF333333),
-        textPrimary = Color(0xFFF3F3F3),
-        textSecondary = Color(0xFFA8A8A8),
-        accent = Color(0xFF60CDFF),
-        accentSecondary = Color(0xFFE95420),
-        success = Color(0xFF6CCB5F),
-        warning = Color(0xFFFCE100),
-        error = Color(0xFFFF99A4),
-        promptUser = Color(0xFF6CCB5F),
-        promptPath = Color(0xFF60CDFF),
-        cursor = Color(0xFFF3F3F3),
+        name = "Ubuntu Yaru",
+        subtitle = "Aubergine gelap dengan aksen oranye Ubuntu",
+        background = Color(0xFF100D12),
+        surface = Color(0xFF1B161E),
+        surfaceElevated = Color(0xFF28212C),
+        border = Color(0xFF3C3242),
+        textPrimary = Color(0xFFF5F0F6),
+        textSecondary = Color(0xFFB6AAB9),
+        accent = Color(0xFFE95420),
+        accentSecondary = Color(0xFFFFA078),
+        success = Color(0xFF8AE234),
+        warning = Color(0xFFFCE94F),
+        error = Color(0xFFEF2929),
+        promptUser = Color(0xFF8AE234),
+        promptPath = Color(0xFF8CD5E8),
+        cursor = Color(0xFFF5F0F6),
         ansi16 = listOf(
-            Color(0xFF0C0C0C), Color(0xFFC50F1F), Color(0xFF13A10E), Color(0xFFC19C00),
-            Color(0xFF0037DA), Color(0xFF881798), Color(0xFF3A96DD), Color(0xFFCCCCCC),
-            Color(0xFF767676), Color(0xFFE74856), Color(0xFF16C60C), Color(0xFFF9F1A5),
-            Color(0xFF3B78FF), Color(0xFFB4009E), Color(0xFF61D6D6), Color(0xFFF2F2F2)
+            Color(0xFF2E3436), Color(0xFFCC0000), Color(0xFF4E9A06), Color(0xFFC4A000),
+            Color(0xFF3465A4), Color(0xFF75507B), Color(0xFF06989A), Color(0xFFD3D7CF),
+            Color(0xFF555753), Color(0xFFEF2929), Color(0xFF8AE234), Color(0xFFFCE94F),
+            Color(0xFF729FCF), Color(0xFFAD7FA8), Color(0xFF34E2E2), Color(0xFFEEEEEC)
         )
     )
 
