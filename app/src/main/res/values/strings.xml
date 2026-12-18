@@ -20,4 +20,5 @@
     <string name="cd_delete_snippet">Hapus cuplikan perintah</string>
     <string name="cd_run_snippet">Jalankan cuplikan di terminal</string>
     <string name="cd_download_file">Unduh file ke folder Downloads</string>
+    <string name="cd_manage_shared_storage">Izinkan Ubuntu mengakses penyimpanan bersama Android</string>
 </resources>

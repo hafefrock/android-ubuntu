@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -38,6 +42,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Terminal
@@ -92,6 +97,7 @@ import com.example.ui.theme.LocalTerminalScheme
 private val builtInSuggestions = listOf(
     "ubuntu-install",
     "ubuntu-status",
+    "ls /mnt/android-storage",
     "apt update && apt upgrade -y",
     "apt search ",
     "apt install ",
@@ -135,6 +141,7 @@ fun TerminalScreen(
     val listState = rememberLazyListState()
     var renameTarget by remember { mutableStateOf<TerminalSession?>(null) }
     var renameText by remember { mutableStateOf("") }
+    var showStorageAccessDialog by remember { mutableStateOf(false) }
     var textFieldValue by remember {
         mutableStateOf(TextFieldValue(commandInput, TextRange(commandInput.length)))
     }
@@ -207,6 +214,17 @@ fun TerminalScreen(
                         color = scheme.accent
                     )
                 }
+            }
+            IconButton(
+                onClick = { showStorageAccessDialog = true },
+                modifier = Modifier.testTag("storage_access_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Folder,
+                    contentDescription = stringResource(R.string.cd_manage_shared_storage),
+                    tint = scheme.textSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
             }
             IconButton(
                 onClick = {
@@ -519,6 +537,50 @@ fun TerminalScreen(
             dismissButton = {
                 TextButton(onClick = { renameTarget = null }) {
                     Text("Batal", color = scheme.textSecondary)
+                }
+            }
+        )
+    }
+
+    if (showStorageAccessDialog) {
+        AlertDialog(
+            onDismissRequest = { showStorageAccessDialog = false },
+            containerColor = scheme.surfaceElevated,
+            title = { Text("Akses berkas bersama", color = scheme.textPrimary) },
+            text = {
+                Text(
+                    "Izin opsional ini memungkinkan Ubuntu membaca dan menulis penyimpanan bersama melalui /mnt/android-storage. Izin tidak membuka data privat aplikasi lain dan dapat dicabut kapan saja di Setelan Android.",
+                    color = scheme.textSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showStorageAccessDialog = false
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            val appSettings = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                                data = Uri.parse("package:${context.packageName}")
+                            }
+                            try {
+                                context.startActivity(appSettings)
+                            } catch (_: ActivityNotFoundException) {
+                                runCatching {
+                                    context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                                }.onFailure {
+                                    onShowMessage("Tidak dapat membuka setelan akses file pada perangkat ini.")
+                                }
+                            }
+                        } else {
+                            onShowMessage("Izin akses bersama ini memerlukan Android 11 atau yang lebih baru.")
+                        }
+                    }
+                ) {
+                    Text("Buka Setelan", color = scheme.accent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStorageAccessDialog = false }) {
+                    Text("Nanti", color = scheme.textSecondary)
                 }
             }
         )

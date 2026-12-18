@@ -147,6 +147,10 @@ class ShellEngine(
                 "ubuntu-status" -> {
                     emit("proot: ${if (prootRuntime.isProotAvailable()) "siap" else "tidak tersedia"}", TerminalLineKind.STDOUT)
                     emit("Ubuntu: ${if (prootRuntime.isDistroInstalled(settings.activeDistro)) "terpasang" else "belum terpasang"}", TerminalLineKind.STDOUT)
+                    emit(
+                        "Penyimpanan bersama: ${if (prootRuntime.hasSharedStorageAccess()) "diizinkan (/mnt/android-storage)" else "belum diizinkan — ketuk ikon folder"}",
+                        TerminalLineKind.STDOUT
+                    )
                     return@withContext ShellExecutionResult(exitCode = 0)
                 }
                 "export" -> return@withContext handleExport(session, args, emit)
@@ -752,6 +756,7 @@ class ShellEngine(
         val lines = listOf(
             "ubuntu-install          " to "Unduh dan pasang rootfs Ubuntu Base ke penyimpanan aplikasi",
             "ubuntu-status           " to "Periksa ketersediaan proot dan rootfs Ubuntu",
+            "ls /mnt/android-storage " to "Lihat berkas bersama setelah akses file Android diizinkan",
             "apt update              " to "Perbarui indeks paket Ubuntu",
             "apt install <paket>     " to "Pasang paket Ubuntu di rootfs pribadi aplikasi",
             "cd / pwd / ls / cat     " to "Perintah Linux berjalan di Ubuntu rootfs",
@@ -761,7 +766,7 @@ class ShellEngine(
         lines.forEach { (cmd, desc) ->
             emit("  \u001B[36m$cmd\u001B[0m$desc", TerminalLineKind.STDOUT)
         }
-        emit("Ubuntu memakai kernel Android yang sama melalui PRoot. Tidak ada X11, desktop Linux, atau akses root perangkat.", TerminalLineKind.SYSTEM)
+        emit("Pilih ikon folder untuk memberi izin akses file bersama secara opsional. Ubuntu memakai kernel Android; tidak ada akses root perangkat.", TerminalLineKind.SYSTEM)
     }
 
     private fun runSystemShell(

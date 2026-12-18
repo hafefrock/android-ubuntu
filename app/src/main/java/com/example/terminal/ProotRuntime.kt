@@ -2,6 +2,8 @@ package com.example.terminal
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.os.Build
+import android.os.Environment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -49,6 +51,13 @@ class ProotRuntime(private val context: Context) {
         get() = File(nativeLibDir, "libproot.so")
 
     private val activeProcesses = java.util.concurrent.ConcurrentHashMap<String, Process>()
+
+    fun hasSharedStorageAccess(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()
+
+    @Suppress("DEPRECATION")
+    private fun sharedStorageDirectory(): File? =
+        if (hasSharedStorageAccess()) Environment.getExternalStorageDirectory().takeIf { it.exists() } else null
 
     private fun validateDistroName(distro: String) {
         require(distro.matches(Regex("[A-Za-z0-9._-]{1,40}"))) {
@@ -224,13 +233,21 @@ class ProotRuntime(private val context: Context) {
             "-r", rootDir.absolutePath,
             "-b", "/dev",
             "-b", "/proc",
-            "-b", "/sys",
+            "-b", "/sys"
+        )
+        val sharedStorage = sharedStorageDirectory()
+        if (sharedStorage != null) {
+            File(rootDir, "mnt/android-storage").mkdirs()
+            args.addAll(listOf("-b", "${sharedStorage.absolutePath}:/mnt/android-storage"))
+        }
+        args.addAll(listOf(
             "-w", workDir,
             "/usr/bin/env", "-i",
             "HOME=/root",
             "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
             "TERM=xterm-256color"
-        )
+        ))
+        if (sharedStorage != null) args.add("ANDROID_SHARED_STORAGE=/mnt/android-storage")
         env.forEach { (k, v) -> args.add("$k=$v") }
         args.addAll(listOf("/bin/sh", "-c", command))
 

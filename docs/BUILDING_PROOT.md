@@ -35,6 +35,12 @@ https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.
 
 Rootfs `arm64` dipakai jika Android menyediakan ABI `arm64-v8a`; jika tidak, runtime memilih `armhf` untuk `armeabi-v7a`. Rootfs diunduh dan diekstrak ketika diminta pengguna. Setiap command Ubuntu dijalankan melalui `ProcessBuilder` → PRoot → `/bin/sh -c` di rootfs privat aplikasi. Resolver DNS diperbarui dari konfigurasi jaringan aktif Android saat proses dijalankan.
 
+## Penyimpanan bersama (opsional)
+
+Pada Android 11+, pengguna dapat memilih ikon folder di toolbar dan mengaktifkan izin khusus **Kelola semua file** di Setelan. Hanya saat izin itu aktif, runtime meng-bind `/storage/emulated/0` ke `/mnt/android-storage` di dalam Ubuntu dan mengekspor `ANDROID_SHARED_STORAGE=/mnt/android-storage`. Perintah `ubuntu-status` menampilkan status akses. Izin dapat dicabut kapan saja; Android tetap membatasi data privat aplikasi lain dan beberapa direktori sistem/aplikasi.
+
+Saat salah satu command berjalan di foreground, Activity menjaga layar tetap menyala agar tugas tidak terhenti akibat timeout layar. Ini tidak mengubah kebijakan proses latar Android; untuk tugas panjang pengguna perlu membiarkan aplikasi berjalan dan dapat memilih pengaturan baterai **Unrestricted/Tidak dibatasi** secara manual.
+
 ## Verifikasi manual
 
 1. Build dan pasang APK debug.

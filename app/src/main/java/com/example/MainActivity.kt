@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -21,6 +22,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import android.view.WindowManager
 import com.example.ui.os.UbuntuBrandColors
 import com.example.ui.screens.TerminalScreen
 import com.example.ui.theme.TermKitTheme
@@ -36,7 +38,20 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: TermKitViewModel = viewModel()
             val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val sessions by viewModel.sessions.collectAsStateWithLifecycle()
+            val hasRunningCommand = sessions.any { it.isRunning }
             val view = LocalView.current
+
+            LaunchedEffect(hasRunningCommand) {
+                if (hasRunningCommand) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
+            DisposableEffect(Unit) {
+                onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            }
 
             LaunchedEffect(view) {
                 val controller = WindowCompat.getInsetsController(window, view)
